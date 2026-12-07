@@ -2,6 +2,10 @@
 
 Arrange LibDataBroker icons and live text on up to three movable bars in WoW Forever.
 
+![Broker Warden bar and broker controls](https://media.forgecdn.net/attachments/2352/726/broker-warden-png.png)
+
+## What's a broker?
+
 A broker is a small icon or live readout supplied by another addon. For example, a bag addon can show free slots on your bar and open your bags when you click it.
 
 Open **Options → AddOns → Broker Warden → Manage bars** to turn on the display. The first bar appears automatically with ForeverForge UI. Your choices are saved per character. Blizzard UI, Daylight, Ellesmere UI and ForeverForge are supported.
@@ -16,3 +20,7 @@ The display uses brokers provided by your installed addons. Other displays keep 
 ## Support
 
 Please include the addon version, UI and steps to reproduce when reporting an issue on GitHub.
+
+## Other addons worth trying
+
+Everyone has their own idea of the perfect UI. If Broker Warden isn't quite your style, check out [Bazooka](https://www.curseforge.com/wow/addons/bazooka) by mitch0 or [Titan Panel](https://www.curseforge.com/wow/addons/titan-panel) by the Titan Panel team.
