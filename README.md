@@ -2,7 +2,9 @@
 
 Arrange LibDataBroker icons and live text on up to three movable bars in WoW Forever.
 
-Open **Options → AddOns → Broker Warden → Manage bars** to turn on the display. The first bar appears automatically with ForeverForge UI. Your choices are saved per character. Blizzard UI, DaylightUI, EllesmereUI and ForeverForge are supported.
+A broker is a small icon or live readout supplied by another addon. For example, a bag addon can show free slots on your bar and open your bags when you click it.
+
+Open **Options → AddOns → Broker Warden → Manage bars** to turn on the display. The first bar appears automatically with ForeverForge UI. Your choices are saved per character. Blizzard UI, Daylight, Ellesmere UI and ForeverForge are supported.
 
 * Drag the shield to dock above or below a frame. Shift-drag for free placement.
 * Click the shield to configure the current bar. Use **Add bar** for another row of brokers or **Manage all** to find a broker on another bar.
