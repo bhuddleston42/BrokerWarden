@@ -369,12 +369,29 @@ local function showPage()
     local ordering=tab=="Order"
     local list=ordering and bar.entries or tab=="More" and (panel.editing or overflow)
         or tab=="Bar" and bar.members or all
+    local total=#list
+    local query=panel.query
+    local indices
+    if query and query~="" then
+        local matches={}
+        indices={}
+        for index,e in ipairs(list) do
+            local label=tostring(e.obj.label or ""):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+            if e.name:lower():find(query,1,true) or label:lower():find(query,1,true) then
+                matches[#matches+1]=e
+                indices[#matches]=index
+            end
+        end
+        list=matches
+    end
     local pages=math.max(1,math.ceil(#list/panel.limit))
     page=math.max(1,math.min(page,pages))
     local width=math.min(edit and 624 or 330,UIParent:GetWidth()-12)
     local paging=pages>1
-    local rows=math.max(1,math.min(panel.limit,#list))
-    panel:SetSize(width,(edit and 146 or (paging and 84 or 54))+26*rows)
+    local rows=math.max(1,math.min(panel.limit,total))
+    panel:SetSize(width,(edit and 176 or (total>panel.limit and 114 or 84))+26*rows)
+    panel.search:SetWidth(width-80)
+    panel.clearSearch:SetShown((panel.search.editBox:GetText() or "")~="")
     local scope=tab=="Manage" and "All brokers" or tab=="More" and ("Bar "..which.." overflow") or ("Bar "..which)
     panel.header:SetText(edit and ("Broker Warden   /   "..scope) or scope)
     panel.toggle:SetChecked(edit,true)
@@ -400,7 +417,11 @@ local function showPage()
     panel.count:SetText(page.." / "..pages)
     panel.rowsButton.title:SetText(db.bars[which].rows==2 and "2 rows" or "1 row")
     panel.empty:SetShown(#list==0)
-    panel.empty:SetText(ordering and "Drag a broker onto this bar." or tab=="More" and "Everything fits on this bar."
+    if #list==0 then
+        panel.empty:ClearAllPoints()
+        panel.empty:SetPoint("TOPLEFT",16,edit and -127 or -76)
+    end
+    panel.empty:SetText(indices and "No matching brokers." or ordering and "Drag a broker onto this bar." or tab=="More" and "Everything fits on this bar."
         or tab=="Bar" and "Drag a broker here or choose Manage all." or "No brokers to show.")
     panel.prev:SetEnabled(page>1)
     panel.next:SetEnabled(page<pages)
@@ -409,7 +430,7 @@ local function showPage()
         row:SetShown(e~=nil)
         if e then
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT",11,-(edit and 92 or 41)-(i-1)*26)
+            row:SetPoint("TOPLEFT",11,-(edit and 122 or 71)-(i-1)*26)
             row:SetWidth(width-22)
             row.plugin:SetWidth(width-(ordering and 328 or edit and 360 or 22))
             row.pin:SetShown(edit and not ordering and e.mode~="More" and e.mode~="Hidden")
@@ -420,9 +441,10 @@ local function showPage()
             row.format:SetShown(edit and not ordering)
             row.sizeButton:SetShown(edit and not ordering and e.text)
             row.index=(page-1)*panel.limit+i
+            if indices then row.index=indices[row.index] end
             for _,control in ipairs(row.steps) do
                 control:SetShown(ordering)
-                control:SetEnabled(control.delta<0 and row.index>1 or control.delta>0 and row.index<#list)
+                control:SetEnabled(control.delta<0 and row.index>1 or control.delta>0 and row.index<total)
             end
             row.sizeButton.title:SetText(fullText(e.name) and "Full  >" or "Ellipsis  >")
             paint(row.plugin,e,true)
@@ -440,6 +462,8 @@ local function open(i,mode,edit)
     which,tab,page=i,mode,1
     panel.configuring=edit
     panel.editing=nil
+    panel.search.editBox:SetText("")
+    panel.search.editBox:ClearFocus()
     local bar=W.bars[i]
     panel:ClearAllPoints()
     if bar:GetBottom()>UIParent:GetHeight()/2 then panel:SetPoint("TOP",bar,"BOTTOM",0,-4)
@@ -519,12 +543,29 @@ local function makePanel()
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
     panel:SetClampedToScreen(true)
-    panel.limit=math.max(3,math.min(12,math.floor((UIParent:GetHeight()-212)/26)))
+    panel.limit=math.max(3,math.min(12,math.floor((UIParent:GetHeight()-242)/26)))
     local width=math.min(624,UIParent:GetWidth()-12)
     panel:SetSize(width,146+26*panel.limit)
     M:CreatePanel(panel,"panel",nil,look)
     panel.header=M:Label(panel,"","display",15,pal.text,nil,look)
     panel.header:SetPoint("TOPLEFT",15,-14)
+    panel.search=widgets:EditBox(panel,{width=250,height=24})
+    panel.search:SetPoint("TOPLEFT",11,-40)
+    panel.search:SetPlaceholder("Search brokers")
+    local input=panel.search.editBox
+    local function clearSearch()
+        input:SetText("")
+        input:ClearFocus()
+    end
+    panel.clearSearch=button(panel,54,24,"Clear",clearSearch)
+    panel.clearSearch:SetPoint("TOPRIGHT",-11,-40)
+    input:HookScript("OnTextChanged",function(self)
+        panel.query=(self:GetText() or ""):match("^%s*(.-)%s*$"):lower()
+        page=1
+        if panel:IsShown() then showPage() end
+    end)
+    input:SetScript("OnEscapePressed",clearSearch)
+    input:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     button(panel,28,26,"X",W.close):SetPoint("TOPRIGHT",-7,-6)
     local function configure(on)
         panel.configuring=on
@@ -544,7 +585,7 @@ local function makePanel()
         page=1
         showPage()
     end)
-    panel.swap:SetPoint("TOPRIGHT",-10,-37)
+    panel.swap:SetPoint("TOPRIGHT",-10,-67)
     panel.add=button(panel,94,25,"+ Add bar",function()
         local i=availableBar()
         if not i then return end
@@ -552,7 +593,7 @@ local function makePanel()
         W.render()
         open(i,"Bar")
     end)
-    panel.add:SetPoint("TOPLEFT",10,-37)
+    panel.add:SetPoint("TOPLEFT",10,-67)
     panel.remove=button(panel,130,25,"Remove empty bar",function()
         if which==1 or not W.bars[which].empty:IsShown() then return end
         db.bars[which].created=nil
@@ -560,7 +601,7 @@ local function makePanel()
         W.render()
         open(1,"Bar")
     end)
-    panel.remove:SetPoint("TOPLEFT",108,-37)
+    panel.remove:SetPoint("TOPLEFT",108,-67)
     panel.rowsButton=button(panel,64,24,"",function()
         local c=db.bars[which]
         c.rows=c.rows==2 and 1 or 2
@@ -579,7 +620,7 @@ local function makePanel()
         tab,page=tab=="Order" and "Bar" or "Order",1
         showPage()
     end)
-    panel.order:SetPoint("TOPRIGHT",-114,-37)
+    panel.order:SetPoint("TOPRIGHT",-114,-67)
     panel.autoOrder=button(panel,104,24,"Reset order",function()
         if InCombatLockdown() then return end
         db.bars[which].order=nil
@@ -604,19 +645,18 @@ local function makePanel()
     panel:EnableMouseWheel(true)
     panel:SetScript("OnMouseWheel",function(_,d) page=page-d showPage() end)
     panel.empty=W.label(panel,"Everything fits on the bars.",13,pal.textMuted)
-    panel.empty:SetPoint("CENTER",0,-16)
     local brokerLabel=W.label(panel,"Open broker",12,pal.textMuted)
     local textLabel=W.label(panel,"Bar text",12,pal.textMuted)
     local moveLabel=W.label(panel,"Move to",12,pal.textMuted)
-    brokerLabel:SetPoint("TOPLEFT",16,-74)
-    textLabel:SetPoint("TOPRIGHT",-202,-74)
+    brokerLabel:SetPoint("TOPLEFT",16,-104)
+    textLabel:SetPoint("TOPRIGHT",-202,-104)
     local sizeLabel=W.label(panel,"Width",12,pal.textMuted)
-    sizeLabel:SetPoint("TOPRIGHT",-116,-74)
+    sizeLabel:SetPoint("TOPRIGHT",-116,-104)
     local pinLabel=W.label(panel,"Position",12,pal.textMuted)
-    pinLabel:SetPoint("TOPRIGHT",-285,-74)
-    moveLabel:SetPoint("TOPRIGHT",-27,-74)
+    pinLabel:SetPoint("TOPRIGHT",-285,-104)
+    moveLabel:SetPoint("TOPRIGHT",-27,-104)
     panel.orderLabel=W.label(panel,"Bar order including overflow  ·  Drag a broker onto any bar",12,pal.textMuted)
-    panel.orderLabel:SetPoint("TOPLEFT",16,-74)
+    panel.orderLabel:SetPoint("TOPLEFT",16,-104)
     panel.columns={brokerLabel,textLabel,moveLabel,sizeLabel,pinLabel}
     panel.controls={panel.add,panel.swap,panel.rowsButton,panel.reset,panel.order,brokerLabel,textLabel,moveLabel,sizeLabel,pinLabel}
     panel.lines={}
@@ -639,7 +679,7 @@ local function makePanel()
                 local to=math.max(1,math.min(#entries,from+delta))
                 if from==to or InCombatLockdown() then return end
                 local neighbor=entries[to+(to>from and 1 or 0)]
-                page=math.ceil(to/panel.limit)
+                if not panel.query or panel.query=="" then page=math.ceil(to/panel.limit) end
                 insertAt(row.plugin.entry.name,which,neighbor and neighbor.name)
             end)
             step.delta=delta

@@ -2,7 +2,7 @@
 ## Title: Broker Warden
 ## Notes: Movable LibDataBroker displays for Blizzard, Daylight, EllesmereUI and ForeverForge. /brokerwarden
 ## Author: Baraius
-## Version: 0.1.10
+## Version: 0.1.11
 ## OptionalDeps: ForeverForge, ForeverForge_UI, ForeverForge_LDB, DaylightUI, EllesmereUI
 ## SavedVariablesPerCharacter: BrokerWardenDB
 ## IconTexture: Interface\AddOns\BrokerWarden\Icon.tga
