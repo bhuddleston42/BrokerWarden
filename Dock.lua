@@ -38,7 +38,7 @@ local function candidates()
     for _,f in ipairs(ok and children or {}) do
         if not (f.IsForbidden and f:IsForbidden()) then
             local n = f:GetName()
-            if n and _G[n]==f and not n:match("^BrokerWarden")
+            if n and _G[n]==f and not n:match("^BrokerSteward")
                 and not n:find("Tooltip") and not n:find("DropDown") and not n:find("Mover")
                 and target(n) then list[n]=true end
         end

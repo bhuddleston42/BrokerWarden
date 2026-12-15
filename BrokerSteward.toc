@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Broker Steward
+## Notes: Movable LibDataBroker displays for Blizzard, Daylight, EllesmereUI and ForeverForge. /brokersteward
+## Author: Baraius
+## Version: 0.2.0
+## OptionalDeps: ForeverForge, ForeverForge_UI, ForeverForge_LDB, DaylightUI, EllesmereUI
+## SavedVariablesPerCharacter: BrokerStewardDB
+## IconTexture: Interface\AddOns\BrokerSteward\Icon.tga
+
+Libs\LibStub.lua
+Libs\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1.lua
+Migrate.lua
+Dock.lua
+Steward.lua

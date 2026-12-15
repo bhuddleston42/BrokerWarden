@@ -46,7 +46,11 @@ jobs:
           for zip in "${archives[@]}"; do
             dest=$(mktemp -d)
             unzip -q "$zip" -d "$dest"
+            test -s "$dest/BrokerSteward/BrokerSteward.toc"
             test -s "$dest/BrokerWarden/BrokerWarden.toc"
+            test -s "$dest/BrokerSteward/Migrate.lua"
+            test ! -e "$dest/BrokerWarden/Warden.lua"
+            grep -q "^## X-BrokerSteward-Import: 1" "$dest/BrokerWarden/BrokerWarden.toc"
             find "$dest" -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
           done
           if [[ "$GITHUB_REF_TYPE" = tag ]]; then mv .release "$RUNNER_TEMP/checked-preview"; fi
@@ -59,7 +63,7 @@ jobs:
           GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
-          name: BrokerWarden-package
+          name: BrokerSteward-package
           path: .release/*.zip
           if-no-files-found: ${{ github.ref_type == 'tag' && 'error' || 'ignore' }}
           include-hidden-files: true

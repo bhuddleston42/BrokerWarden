@@ -1,4 +1,4 @@
-package-as: BrokerWarden
+package-as: BrokerSteward
 enable-nolib-creation: no
 manual-changelog:
   filename: CHANGELOG.md
@@ -10,3 +10,6 @@ ignore:
   - tests
   - tools
   - assets
+
+move-folders:
+  BrokerSteward/Import: BrokerWarden

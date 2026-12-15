@@ -1,7 +1,8 @@
 local addon,W=...
+if W.conflict then return end
 local F,L=ForeverForge,LibStub("LibDataBroker-1.1")
 local M,widgets,theme
-local logo=[[Interface\AddOns\BrokerWarden\Icon.tga]]
+local logo=[[Interface\AddOns\BrokerSteward\Icon.tga]]
 local function loaded(name)
     return C_AddOns and C_AddOns.IsAddOnLoaded(name)
 end
@@ -115,11 +116,15 @@ local function fullText(name)
     return name=="GPS" or name=="BE..GPS" or name=="GPS (BE)" or name=="GPS [BE]"
         or name=="GPS (Broker_Everything)" or name=="GPS [Broker_Everything]"
 end
+local function titleFor(name,o)
+    local text=tostring(o.label or ""):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r",""):match("^%s*(.-)%s*$")
+    return text~="" and text or name
+end
 local function captionFor(e)
     local o=e.obj
     local value=o.text or o.value
     if value=="" then value=nil end
-    return tostring(value or o.label or e.name),value
+    return tostring(value or e.title),value
 end
 -- Measure the same rendered text as the bar, including embedded art and
 -- colour escapes. Keep a little slack for ticking counters and coordinates.
@@ -129,13 +134,16 @@ local function measure(e)
     panel.measure:SetText(caption)
     local need=math.ceil(panel.measure:GetStringWidth())
     local limit=fullText(name) and math.huge or db.limit[name] or defaultLimit(name)
+    -- Short readouts already have icon and button padding. Reclaim space
+    -- immediately when a counter shrinks, even after a longer status label.
+    if need<34 then return math.min(limit,math.max(8,need+3)) end
     local old=widths[name]
     if old and old<=limit and (need>=limit and old==limit or
         need<=old and old-need<24) then return old end
     return math.min(limit,math.max(44,need+10))
 end
 W.bars={}
-local function report(err) print("|cffffae57Broker Warden|r  "..tostring(err)) end
+local function report(err) print("|cffffae57Broker Steward|r  "..tostring(err)) end
 local function call(fn,...)
     if type(fn)=="function" then
         local ok,err=pcall(fn,...)
@@ -191,9 +199,15 @@ end
 
 -- Insert before a named neighbor, retaining the slots of temporarily absent
 -- providers. An empty target has no neighbor and accepts the first broker.
-local function insertAt(name,index,before)
-    if name==before or InCombatLockdown() then return end
+local function insertAt(name,index,before,pin)
+    if InCombatLockdown() then return end
     local cfg=db.bars[index]
+    if pin then cfg.pins[name]=pin end
+    if name==before then
+        -- Already next in the saved order, but previously in another group.
+        if pin then W.render() end
+        return
+    end
     local order,known={},{}
     for _,n in ipairs(cfg.order or {}) do
         if n~=name then order[#order+1]=n known[n]=true end
@@ -220,28 +234,46 @@ local function targetSlot()
             local left,bottom,width,height=bar:GetRect()
             if left and x>=left and x<=left+width and y>=bottom and y<=bottom+height then
                 local line=height>36 and y<bottom+height/2 and 2 or 1
-                local edge,slot=35,1
+                local nearest,distance,slot=nil,math.huge,1
+                local col=x-left
                 for _,b in ipairs(bar.pool) do
                     if not b:IsShown() then break end
                     if b.line>line then break end
                     if b.line==line then
-                        if x-left<b.col+b:GetWidth()/2 then
-                            return bar,b.entry.name,b.col,line
-                        end
-                        edge=b.col+b:GetWidth()+1
+                        -- A gap belongs to the closer edge. Use the physical
+                        -- neighbor for placement and its logical slot for order.
+                        local d=math.max(0,b.col-col,col-b.col-b:GetWidth())
+                        if d<distance then nearest,distance=b,d end
+                    else
+                        slot=b.slot+1
                     end
-                    slot=b.slot+1
                 end
-                return bar,bar.entries[slot] and bar.entries[slot].name,edge,line
+                if not nearest then
+                    return bar,bar.entries[slot] and bar.entries[slot].name,35,line
+                end
+                local pin=position(bar,nearest.entry.name)
+                local w=nearest:GetWidth()
+                if col<nearest.col+w/2 then
+                    return bar,nearest.entry.name,nearest.col,line,pin
+                end
+                local after=bar.entries[nearest.slot+1]
+                return bar,after and after.name,nearest.col+w+1,line,pin
             end
         end
     end
 end
 local function showTarget()
-    local bar,_,x,line=targetSlot()
+    local bar,_,x,line,pin=targetSlot()
     if not bar or InCombatLockdown() then marker:Hide() return end
     marker:ClearAllPoints()
     marker:SetPoint("TOPLEFT",bar,"TOPLEFT",x-2,-5-(line-1)*26)
+    marker.hint:SetText(pin or "")
+    marker.hint:ClearAllPoints()
+    if bar:GetTop()+24>UIParent:GetHeight() then
+        marker.hint:SetPoint("TOP",marker,"BOTTOM",0,-3)
+    else
+        marker.hint:SetPoint("BOTTOM",marker,"TOP",0,3)
+    end
     marker:Show()
 end
 local function stopDrag(b,drop)
@@ -252,8 +284,8 @@ local function stopDrag(b,drop)
     local name=b.dragName
     b.dragName=nil
     if drop and not db.off and not InCombatLockdown() then
-        local bar,before=targetSlot()
-        if bar then insertAt(name,bar.index,before) end
+        local bar,before,_,_,pin=targetSlot()
+        if bar then insertAt(name,bar.index,before,pin) end
     end
 end
 local function broker(parent)
@@ -271,6 +303,7 @@ local function broker(parent)
             marker=CreateFrame("Frame",nil,UIParent)
             marker:SetFrameStrata("TOOLTIP")
             marker:SetSize(3,26)
+            marker.hint=W.label(marker,"",13,pal.accent)
             local fill=marker:CreateTexture(nil,"OVERLAY")
             fill:SetAllPoints()
             fill:SetColorTexture(pal.accent[1],pal.accent[2],pal.accent[3],1)
@@ -295,7 +328,7 @@ local function broker(parent)
             tip(self)
             if e.obj.OnTooltipShow then call(e.obj.OnTooltipShow,GameTooltip)
             else
-                GameTooltip:AddLine(e.name)
+                GameTooltip:AddLine(e.title)
                 if e.obj.text then GameTooltip:AddLine(tostring(e.obj.text),1,1,1,true) end
             end
             GameTooltip:Show()
@@ -324,7 +357,7 @@ local function paint(b,e,full)
     b.text:SetShown(full or e.text)
     local caption,value=captionFor(e)
     if full then
-        caption=e.name..(e.text and value and value~=e.name and ("  ·  "..tostring(value)) or "")
+        caption=e.title..(e.text and value and value~=e.name and value~=e.title and ("  ·  "..tostring(value)) or "")
     end
     b.text:SetText(caption)
     b:EnableMouseWheel(type(o.OnMouseWheel)=="function")
@@ -332,20 +365,28 @@ local function paint(b,e,full)
 end
 local function collect()
     all={}
+    local titles={}
     for name,o in L:DataObjectIterator() do
+        local old=W.MigrateBroker(db,L,name)
         local kind=o.type or (o.text and "data source" or "launcher")
         local mode=db.mode[name] or "Auto"
         local defaultText=kind~="launcher"
         local text=db.format[name]=="Text" or (db.format[name]~="Icon" and defaultText)
         local e={name=name,obj=o,mode=mode,text=text,icon=not text or o.icon~=nil}
+        e.title=titleFor(name,o)
+        e.old=old
+        e.sort=e.title:lower()
+        titles[e.sort]=(titles[e.sort] or 0)+1
         -- Changing a label shouldn't promote or demote a broker.
         e.rank=type(mode)=="number" and 0 or (defaultText and 1 or 2)
         all[#all+1]=e
     end
+    for _,e in ipairs(all) do
+        if titles[e.sort]>1 and e.title~=e.name then e.title=e.title.." ("..e.name..")" end
+    end
     table.sort(all,function(a,b)
-        local x,y=a.name:lower(),b.name:lower()
-        if x==y then return a.name<b.name end
-        return x<y
+        if a.sort==b.sort then return a.name<b.name end
+        return a.sort<b.sort
     end)
     sorted={}
     for i,e in ipairs(all) do sorted[i]=e end
@@ -376,8 +417,8 @@ local function showPage()
         local matches={}
         indices={}
         for index,e in ipairs(list) do
-            local label=tostring(e.obj.label or ""):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
-            if e.name:lower():find(query,1,true) or label:lower():find(query,1,true) then
+            if e.name:lower():find(query,1,true) or e.sort:find(query,1,true)
+                or (e.old and e.old:lower():find(query,1,true)) then
                 matches[#matches+1]=e
                 indices[#matches]=index
             end
@@ -393,7 +434,7 @@ local function showPage()
     panel.search:SetWidth(width-80)
     panel.clearSearch:SetShown((panel.search.editBox:GetText() or "")~="")
     local scope=tab=="Manage" and "All brokers" or tab=="More" and ("Bar "..which.." overflow") or ("Bar "..which)
-    panel.header:SetText(edit and ("Broker Warden   /   "..scope) or scope)
+    panel.header:SetText(edit and ("Broker Steward   /   "..scope) or scope)
     panel.toggle:SetChecked(edit,true)
     for _,control in ipairs(panel.controls) do control:SetShown(edit) end
     panel.prev:SetShown(paging)
@@ -538,7 +579,7 @@ local function makeSizing(width)
     s:Hide()
 end
 local function makePanel()
-    panel=CreateFrame("Frame","BrokerWardenDrawer",UIParent,"BackdropTemplate")
+    panel=CreateFrame("Frame","BrokerStewardDrawer",UIParent,"BackdropTemplate")
     panel:Hide()
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
@@ -690,7 +731,7 @@ local function makePanel()
         row.mode:SetPoint("RIGHT")
         row.mode:SetScript("OnEnter",function(b)
             tip(b)
-            GameTooltip:AddLine("Move "..row.plugin.entry.name)
+            GameTooltip:AddLine("Move "..row.plugin.entry.title)
             GameTooltip:AddLine("Choose a bar, send to overflow or hide this broker.",1,1,1,true)
             GameTooltip:AddLine("Auto fills Bar 1. More "..which.." keeps it in Bar "..which.."'s overflow.",1,1,1,true)
             GameTooltip:Show()
@@ -719,7 +760,7 @@ local function makePanel()
         row.sizeButton:SetScript("OnEnter",function(b)
             local name=row.plugin.entry.name
             tip(b)
-            GameTooltip:AddLine(name)
+            GameTooltip:AddLine(row.plugin.entry.title)
             GameTooltip:AddLine(fullText(name) and "Fits the live text up to the bar width." or
                 ("Ellipsis after "..(db.limit[name] or defaultLimit(name)).." UI units."),1,1,1,true)
             GameTooltip:AddLine("Leave the width blank for the default.",1,1,1,true)
@@ -768,10 +809,10 @@ local function makePanel()
     end
     button(menu,30,26,"X",function() menu:Hide() end):SetPoint("RIGHT")
     menu:Hide()
-    table.insert(UISpecialFrames,"BrokerWardenDrawer")
+    table.insert(UISpecialFrames,"BrokerStewardDrawer")
 end
 local function makeBar(i)
-    local bar=CreateFrame("Frame","BrokerWardenBar"..i,UIParent,"BackdropTemplate")
+    local bar=CreateFrame("Frame","BrokerStewardBar"..i,UIParent,"BackdropTemplate")
     bar:Hide()
     bar:SetFrameStrata("MEDIUM")
     bar.index,bar.config,bar.pool=i,db.bars[i],{}
@@ -784,7 +825,7 @@ local function makeBar(i)
     mark:SetTexture(logo)
     handle:SetScript("OnEnter",function(b)
         tip(b)
-        GameTooltip:AddLine("Broker Warden   /   Bar "..i.."   /   "..theme)
+        GameTooltip:AddLine("Broker Steward   /   Bar "..i.."   /   "..theme)
         GameTooltip:AddLine("Click to manage brokers.",1,1,1,true)
         GameTooltip:AddLine("Drag a broker to reorder or change bars.",1,1,1,true)
         GameTooltip:AddLine("Drag to dock above or below a frame.",1,1,1,true)
@@ -969,7 +1010,7 @@ local function command(msg)
     msg=(msg or ""):lower():match("^%s*(.-)%s*$")
     if not ready then return end
     if msg~="" and msg~="reset" and msg~="on" and msg~="off" then
-        report("/brokerwarden  |  on  |  off  |  reset")
+        report("/brokersteward  |  on  |  off  |  reset")
         return
     end
     if msg=="reset" then
@@ -990,7 +1031,7 @@ local function registerOptions()
         label:SetText(text)
         return label
     end
-    line("GameFontNormalLarge",-20,"Broker Warden")
+    line("GameFontNormalLarge",-20,"Broker Steward")
     local state=line("GameFontHighlight",-58,"")
     local function update() state:SetText(db.off and "Broker bars are off" or "Broker bars are on") end
     page:SetScript("OnShow",update)
@@ -1013,10 +1054,11 @@ local function registerOptions()
     line("GameFontHighlight",-136,"Manage bars turns the display on. Reset positions also turns it on.")
     line("GameFontHighlight",-160,"Drag the shield to dock a bar. Shift-drag to place it freely.")
     line("GameFontHighlight",-184,"Click the shield to add bars, move brokers or change their text.")
-    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(page,"Broker Warden"))
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(page,"Broker Steward"))
 end
-SLASH_BROKERWARDEN1="/brokerwarden"
-SlashCmdList.BROKERWARDEN=command
+SLASH_BROKERSTEWARD1="/brokersteward"
+SLASH_BROKERSTEWARD2="/brokerwarden"
+SlashCmdList.BROKERSTEWARD=command
 local function alias()
     for _,key in ipairs({"hash_SlashCmdList","hash_EmoteTokenList","hash_ChatTypeInfoList"}) do
         if _G[key] and _G[key]["/BW"] then return end
@@ -1025,8 +1067,8 @@ local function alias()
         if type(k)=="string" and (k:match("^SLASH_") or k:match("^EMOTE%d+_CMD%d+$"))
             and type(v)=="string" and not (issecretvalue and issecretvalue(v)) and v:lower()=="/bw" then return end
     end
-    SLASH_BROKERWARDENSHORT1="/bw"
-    SlashCmdList.BROKERWARDENSHORT=command
+    SLASH_BROKERSTEWARDSHORT1="/bw"
+    SlashCmdList.BROKERSTEWARDSHORT=command
 end
 local events=CreateFrame("Frame")
 for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_REGEN_ENABLED","DISPLAY_SIZE_CHANGED","UI_SCALE_CHANGED"}) do
@@ -1034,8 +1076,8 @@ for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_REGEN_ENABLED","DIS
 end
 events:SetScript("OnEvent",function(_,event,name)
     if event=="ADDON_LOADED" and name==addon then
-        BrokerWardenDB=BrokerWardenDB or {off=not forge}
-        db=BrokerWardenDB
+        db=W.OpenSettings(forge)
+        if not db then return end
         db.bars,db.mode,db.format=db.bars or {{},{},{}},db.mode or {},db.format or {}
         db.full,db.limit=db.full or {},db.limit or {}
         db.moreBar=db.moreBar or {}
@@ -1043,16 +1085,16 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokerwarden",{name="Broker Warden",version="0.1.10",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.2.0",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
-                 desc="Click the Broker Warden shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
+                 desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
                  onClick=function() command("") end},
-                {key="off",type="action",name="Turn off Broker Warden",text="TURN OFF",width=105,
-                 desc="Hides all bars. Click Manage to turn Broker Warden back on.",
+                {key="off",type="action",name="Turn off Broker Steward",text="TURN OFF",width=105,
+                 desc="Hides all bars. Click Manage to turn Broker Steward back on.",
                  onClick=function() command("off") end},
             }}}}) end
-    elseif event=="PLAYER_LOGIN" then
+    elseif event=="PLAYER_LOGIN" and db then
         C_Timer.After(0,function()
             alias()
             M,widgets,theme,look=styling()
@@ -1070,7 +1112,8 @@ events:SetScript("OnEvent",function(_,event,name)
                 if db.off then return end
                 local b=visible[n]
                 local e=tracked[n]
-                if e and (key=="text" or key=="value" or key=="label") and measure(e)~=widths[n] then
+                if key=="label" then refresh() return end
+                if e and (key=="text" or key=="value") and measure(e)~=widths[n] then
                     queueResize()
                 end
                 if key=="type" or (key=="icon" and b and not b.entry.icon) then refresh()
