@@ -431,7 +431,7 @@ local function showPage()
     local paging=pages>1
     local rows=math.max(1,math.min(panel.limit,total))
     panel:SetSize(width,(edit and 176 or (total>panel.limit and 114 or 84))+26*rows)
-    panel.search:SetWidth(width-80)
+    panel.search:SetWidth(width-(edit and 176 or 80))
     panel.clearSearch:SetShown((panel.search.editBox:GetText() or "")~="")
     local scope=tab=="Manage" and "All brokers" or tab=="More" and ("Bar "..which.." overflow") or ("Bar "..which)
     panel.header:SetText(edit and ("Broker Steward   /   "..scope) or scope)
@@ -699,7 +699,9 @@ local function makePanel()
     panel.orderLabel=W.label(panel,"Bar order including overflow  ·  Drag a broker onto any bar",12,pal.textMuted)
     panel.orderLabel:SetPoint("TOPLEFT",16,-104)
     panel.columns={brokerLabel,textLabel,moveLabel,sizeLabel,pinLabel}
-    panel.controls={panel.add,panel.swap,panel.rowsButton,panel.reset,panel.order,brokerLabel,textLabel,moveLabel,sizeLabel,pinLabel}
+    panel.profiles=button(panel,90,24,"Profiles",function() W.ShowProfiles() end)
+    panel.profiles:SetPoint("TOPRIGHT",-71,-40)
+    panel.controls={panel.profiles,panel.add,panel.swap,panel.rowsButton,panel.reset,panel.order,brokerLabel,textLabel,moveLabel,sizeLabel,pinLabel}
     panel.lines={}
     for i=1,panel.limit do
         local row=CreateFrame("Frame",nil,panel)
@@ -1006,11 +1008,38 @@ local function queueResize()
         W.render()
     end)
 end
+local function applyProfile()
+    W.close()
+    panel.editing=nil
+    visible,tracked,widths={},{},{}
+    for i,bar in ipairs(W.bars) do
+        bar.config=db.bars[i]
+        bar.cx,bar.by,bar.span=nil,nil,nil
+    end
+    if W.updateOptions then W.updateOptions() end
+    activate()
+end
+local function ensureProfiles()
+    if W.profiles then return end
+    if not W.OpenProfiles then
+        return "Profiles.lua did not load. Check that the Broker Steward update is complete."
+    end
+    local reason=W.OpenProfiles(db,applyProfile)
+    if ready and W.profiles then applyProfile() end
+    return reason
+end
+function W.ShowProfiles()
+    local reason=ensureProfiles()
+    if not W.profiles then report(reason) return end
+    W.close()
+    W.profiles:Show()
+end
 local function command(msg)
     msg=(msg or ""):lower():match("^%s*(.-)%s*$")
     if not ready then return end
+    if msg=="profiles" then W.ShowProfiles() return end
     if msg~="" and msg~="reset" and msg~="on" and msg~="off" then
-        report("/brokersteward  |  on  |  off  |  reset")
+        report("/brokersteward  |  on  |  off  |  reset  |  profiles")
         return
     end
     if msg=="reset" then
@@ -1033,15 +1062,19 @@ local function registerOptions()
     end
     line("GameFontNormalLarge",-20,"Broker Steward")
     local state=line("GameFontHighlight",-58,"")
-    local function update() state:SetText(db.off and "Broker bars are off" or "Broker bars are on") end
+    local function update()
+        local name=W.profiles and W.profiles:Current()
+        state:SetText((db.off and "Broker bars are off" or "Broker bars are on")..(name and "   /   "..name or ""))
+    end
+    W.updateOptions=update
     page:SetScript("OnShow",update)
-    local function action(label,x,cmd)
+    local function action(label,x,cmd,y)
         local b=CreateFrame("Button",nil,page,"UIPanelButtonTemplate")
         b:SetSize(144,26)
-        b:SetPoint("TOPLEFT",page,"TOPLEFT",x,-88)
+        b:SetPoint("TOPLEFT",page,"TOPLEFT",x,y or -88)
         b:SetText(label)
         b:SetScript("OnClick",function()
-            if cmd=="" and not InCombatLockdown() and SettingsPanel and SettingsPanel:IsShown() then
+            if (cmd=="" or cmd=="profiles") and not InCombatLockdown() and SettingsPanel and SettingsPanel:IsShown() then
                 HideUIPanel(SettingsPanel)
             end
             command(cmd)
@@ -1054,6 +1087,8 @@ local function registerOptions()
     line("GameFontHighlight",-136,"Manage bars turns the display on. Reset positions also turns it on.")
     line("GameFontHighlight",-160,"Drag the shield to dock a bar. Shift-drag to place it freely.")
     line("GameFontHighlight",-184,"Click the shield to add bars, move brokers or change their text.")
+    action("Profiles",18,"profiles",-222)
+    line("GameFontHighlight",-254,"Copy a layout or share a profile across characters.")
     Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(page,"Broker Steward"))
 end
 SLASH_BROKERSTEWARD1="/brokersteward"
@@ -1085,7 +1120,7 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.2.0",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.3.0",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
                  desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
@@ -1093,9 +1128,13 @@ events:SetScript("OnEvent",function(_,event,name)
                 {key="off",type="action",name="Turn off Broker Steward",text="TURN OFF",width=105,
                  desc="Hides all bars. Click Manage to turn Broker Steward back on.",
                  onClick=function() command("off") end},
+                {key="profiles",type="action",name="Profiles",text="PROFILES",width=105,
+                 desc="Copy a layout or share a profile across characters.",
+                 onClick=function() command("profiles") end},
             }}}}) end
     elseif event=="PLAYER_LOGIN" and db then
         C_Timer.After(0,function()
+            ensureProfiles()
             alias()
             M,widgets,theme,look=styling()
             W.leftStart=theme=="Daylight" or theme=="EUI"
@@ -1106,6 +1145,7 @@ events:SetScript("OnEvent",function(_,event,name)
             panel.measure:Hide()
             for i=1,3 do makeBar(i) end
             ready=true
+            if not W.profiles and W.OpenProfiles then C_Timer.After(2,ensureProfiles) end
             registerOptions()
             L.RegisterCallback(W,"LibDataBroker_DataObjectCreated",refresh)
             L.RegisterCallback(W,"LibDataBroker_AttributeChanged",function(_,n,key)

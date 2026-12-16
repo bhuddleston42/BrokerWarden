@@ -1,3 +1,10 @@
+## 0.3.0
+
+- Save named bar profiles and copy layouts between characters. Each character keeps an independent profile until you choose to share one.
+- Open Profiles from the shield in Configure mode, the AddOns settings page or ForeverForge. Export a layout or import one under a new name.
+- Restart WoW after updating. Each existing layout becomes available to other characters after its first login and logout with the update. The on/off switch stays local to each character.
+- Added /rl for reloading when the shortcut is available.
+
 ## 0.2.0
 
 - Drag a broker onto a group to adopt its placement. The insertion marker shows the destination as you drag.

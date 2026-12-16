@@ -2,7 +2,7 @@
 ## Title: Broker Steward - Settings Import
 ## Notes: Imports earlier bar layouts for this character. Leave enabled during the upgrade.
 ## Author: Baraius
-## Version: 0.2.0
+## Version: 0.3.0
 ## LoadOnDemand: 1
 ## SavedVariablesPerCharacter: BrokerWardenDB
 ## X-BrokerSteward-Import: 1

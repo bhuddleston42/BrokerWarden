@@ -52,6 +52,7 @@ local function rename(db,old,new)
     end
 end
 local migrated={}
+function B.ResetMigrations() migrated={} end
 function B.MigrateBroker(db,ldb,name)
     local old=previous[name]
     if old and not migrated[name] and not ldb:GetDataObjectByName(old) then

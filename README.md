@@ -8,11 +8,22 @@ Arrange LibDataBroker icons and live text on up to three movable bars in WoW For
 
 Keep both folders from the update and restart WoW. The settings importer reads each character’s old layout once. After you log out or reload, Broker Steward saves that character’s bars under the new name. Your old layout stays intact. If you use addon presets, include Broker Steward and its settings importer until all your characters have switched. Your existing /brokerwarden and /bw shortcuts still work when available.
 
+## Profiles
+
+Open **Options → AddOns → Broker Steward → Profiles** or click the bar shield and choose **Configure → Profiles**. After updating, restart WoW. Each character gets a separate profile on first login. Log out of that character once to make the profile available to others on the account.
+
+* Choose a layout under **Copy from** and confirm **Copy**. The current profile gets an independent copy of the layout. Anyone already sharing your current profile sees the replacement. Use **Save as** first if you want a private copy.
+* Switch layouts under **Current profile**. Everyone using the same profile shares future edits.
+* **New profile** starts with defaults. **Save as** duplicates your current settings.
+* **More options** lets you rename or reset the current profile and delete unused profiles. Choose **Export** to copy a profile code or **Import** to paste one and save it under a new name.
+
+Profiles include bar positions, broker order, placement, visibility and text preferences. The display's on/off switch stays with each character. Brokers appear when their addons are loaded. You can also open Profiles with `/brokersteward profiles`.
+
 ## What's a broker?
 
 A broker is a small icon or live readout supplied by another addon. For example, a bag addon can show free slots on your bar and open your bags when you click it.
 
-Open **Options → AddOns → Broker Steward → Manage bars** to turn on the display. The first bar appears automatically with ForeverForge UI. Your choices are saved per character. Blizzard UI, Daylight, Ellesmere UI and ForeverForge are supported.
+Open **Options → AddOns → Broker Steward → Manage bars** to turn on the display. The first bar appears automatically with ForeverForge UI. Blizzard UI, Daylight, Ellesmere UI and ForeverForge are supported.
 
 * Drag a broker beside another to join its placement group. The marker shows which group you will join. Drop on the left or right half to place it before or after that broker.
 * Drag the shield to dock above or below a frame. Shift-drag for free placement.
