@@ -64,6 +64,7 @@ jobs:
             grep -q "^## Group: BrokerSteward" "$dest/BrokerWarden/BrokerWarden.toc"
             grep -q "^## LoadOnDemand: 1" "$dest/BrokerWarden/BrokerWarden.toc"
             lua5.1 tests/migration.lua "$dest/BrokerSteward"
+            lua5.1 tests/profiles.lua "$dest/BrokerSteward"
             grep -q "^## X-BrokerSteward-Import: 1" "$dest/BrokerWarden/BrokerWarden.toc"
             find "$dest" -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
           done

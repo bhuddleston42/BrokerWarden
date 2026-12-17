@@ -3,7 +3,7 @@
 ## Notes: Movable LibDataBroker displays for Blizzard, Daylight, EllesmereUI and ForeverForge. /brokersteward
 ## Group: BrokerSteward
 ## Author: Baraius
-## Version: 0.3.1
+## Version: 0.3.2
 ## X-Steward-Profiles: 1
 ## SavedVariables: BrokerStewardProfilesDB
 ## OptionalDeps: ForeverForge, ForeverForge_UI, ForeverForge_LDB, DaylightUI, EllesmereUI

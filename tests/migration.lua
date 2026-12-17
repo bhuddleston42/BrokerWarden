@@ -131,3 +131,7 @@ for i=2,#arg do
     end
 end
 print("PASS settings migration, fresh installs, existing edits, disabled/failed importer and conflicting installation", #arg-1, "character fixtures")
+
+assert(loadImporter("import",nil).NoLegacyLayout()==true)
+assert(loadImporter("import",old).NoLegacyLayout()==false)
+assert(loadImporter("error").NoLegacyLayout()==nil)

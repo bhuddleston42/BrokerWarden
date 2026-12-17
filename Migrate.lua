@@ -81,6 +81,14 @@ local function readLegacy()
     return ok and result
 end
 
+-- Check the old per-character save only for an unclaimed default layout.
+-- An unreadable save is unknown. Retry next login rather than overwriting it.
+function B.NoLegacyLayout()
+    if not importer then return true end
+    local ok,loaded=pcall(readLegacy)
+    if ok and loaded then return BrokerWardenDB==nil end
+end
+
 function B.OpenSettings()
     -- Called only after our own per-character SavedVariables have loaded.
     local current = type(BrokerStewardDB) == "table" and BrokerStewardDB or nil

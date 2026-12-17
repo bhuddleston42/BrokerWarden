@@ -51,6 +51,33 @@ local function validate(t)
         and map(t.moreBar,index)
 end
 
+-- Before 0.3.1 a first login outside Forge wrote off=true even if the
+-- player never touched the display. Recognize only the original empty shape.
+local function untouched(value,template)
+    if type(value)~="table" then return false end
+    for key in pairs(value) do if not template[key] then return false end end
+    for key,child in pairs(template) do
+        if not untouched(value[key],child) then return false end
+    end
+    return true
+end
+local function recoverVisibility(db,m,library)
+    if db.visibilityChecked or db.pendingImport then return end
+    local name,layout=m:Current()
+    if db.off==true and m:Count(name)==1 and untouched(layout,defaults()) then
+        -- Ask the profile library for the original generated name, including
+        -- realm and ruleset. Never rename or modify the active profile.
+        local original=library:Open({},nil,m.options)
+        if not original then return end
+        if name==original:Current() then
+            local empty=W.NoLegacyLayout()
+            if empty==nil then return end
+            if empty then db.off=false end
+        end
+    end
+    db.visibilityChecked=true
+end
+
 function W.OpenProfiles(db,onChange)
     local library=LibStub("StewardProfiles-1.0",true)
     -- This file and the account save were introduced in the same manifest.
@@ -75,6 +102,7 @@ function W.OpenProfiles(db,onChange)
     for _,k in ipairs(keys) do db[k]=nil end
     bind(m:Current())
     W.profiles=m
+    recoverVisibility(db,m,library)
     if W.recoveredLayout then
         local old=W.recoveredLayout
         local recovered=defaults()

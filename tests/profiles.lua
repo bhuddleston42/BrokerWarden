@@ -160,3 +160,35 @@ C_GameRules.IsGameRuleActive=function() error("unavailable") end
 assert(lib:Open(modes,nil,first.options):Current()=="Third Family")
 print("PASS PvE, PvP, Hardcore, RP, RPvP, custom names and missing rule data")
 print("PASS profile migration, alias collisions, independent copies, sharing, rename, re-login and transfer validation")
+
+-- An old fresh install saved only off=true and the generated empty profile.
+id="blank"
+UnitName=function() return "Example","Family" end
+local function previous(edit,flags,legacyEmpty)
+    local layout=m.options.defaults()
+    BrokerStewardProfilesDB={}
+    local test=assert(lib:Open(BrokerStewardProfilesDB,layout,m.options))
+    if edit then edit(test,select(2,test:Current())) end
+    W.NoLegacyLayout=function() return legacyEmpty end
+    local character=flags or {off=true}
+    open(character)
+    return character
+end
+local repaired=previous(nil,nil,true)
+assert(not repaired.off and repaired.visibilityChecked)
+repaired.off=true
+open(repaired)
+assert(repaired.off)
+assert(previous(nil,{off=true,visibilityChecked=true},true).off)
+assert(previous(nil,{off=true,pendingImport=true},true).off)
+assert(previous(nil,nil,false).off)
+local waiting=previous(nil,nil,nil)
+assert(waiting.off and not waiting.visibilityChecked)
+W.NoLegacyLayout=function() return true end
+open(waiting)
+assert(not waiting.off)
+assert(previous(function(_,l) l.bars[1].x=.5 end,nil,true).off)
+assert(previous(function(_,l) l.mode.Gold="Hidden" end,nil,true).off)
+assert(previous(function(model) model.store.assignments.second=model:Current() end,nil,true).off)
+assert(previous(function(model) assert(model:Change("rename",nil,"Custom")) end,nil,true).off)
+print("PASS automatic recovery of old blank defaults and protection of prior choices")

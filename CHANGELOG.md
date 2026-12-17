@@ -1,3 +1,7 @@
+## 0.3.2
+
+- Restore the first bar on characters left with an empty, automatically disabled default profile. An untouched default bar that was deliberately hidden may appear once. Future on/off choices are recorded separately.
+
 ## 0.3.1
 
 - The first bar appears automatically on new characters in every supported UI. Existing on/off choices and profiles stay intact.
