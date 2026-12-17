@@ -1,8 +1,10 @@
 ## Interface: 16001
-## Title: Broker Steward - Settings Import
-## Notes: Imports earlier bar layouts for this character. Leave enabled during the upgrade.
+## Title: Bar layouts
+## Group: BrokerSteward
+## IconTexture: Interface\AddOns\BrokerSteward\Icon.tga
+## Notes: Earlier bar layouts for Broker Steward. Data only.
 ## Author: Baraius
-## Version: 0.3.0
+## Version: 0.3.1
 ## LoadOnDemand: 1
 ## SavedVariablesPerCharacter: BrokerWardenDB
 ## X-BrokerSteward-Import: 1

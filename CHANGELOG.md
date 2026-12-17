@@ -1,3 +1,8 @@
+## 0.3.1
+
+- The first bar appears automatically on new characters in every supported UI. Existing on/off choices and profiles stay intact.
+- A disabled or unavailable layout reader no longer blocks the bar, settings or shortcuts. Earlier layouts migrate automatically.
+
 ## 0.3.0
 
 - Save named bar profiles and copy layouts between characters. Each character keeps an independent profile until you choose to share one.

@@ -62,25 +62,47 @@ function B.MigrateBroker(db,ldb,name)
     return old
 end
 
-function B.OpenSettings(forge)
+-- Only the marked, data-only reader is eligible. A preset may have disabled
+-- it. Preserve that choice and never change the account-wide enabled state.
+local function readLegacy()
+    if api.IsAddOnLoaded(legacy) then return true end
+    local loaded,reason=api.LoadAddOn(legacy)
+    if loaded or reason~="DISABLED" then return loaded end
+    local id=UnitGUID and UnitGUID("player")
+    if type(id)~="string" or (issecretvalue and issecretvalue(id)) or id==""
+        or (InCombatLockdown and InCombatLockdown()) or not api.EnableAddOn
+        or not api.DisableAddOn or not api.GetAddOnEnableState
+        or api.GetAddOnEnableState(legacy,id)~=0 then return false end
+    local ok,result=pcall(function()
+        api.EnableAddOn(legacy,id)
+        return api.LoadAddOn(legacy)
+    end)
+    api.DisableAddOn(legacy,id)
+    return ok and result
+end
+
+function B.OpenSettings()
     -- Called only after our own per-character SavedVariables have loaded.
-    if type(BrokerStewardDB) == "table" then return BrokerStewardDB end
+    local current = type(BrokerStewardDB) == "table" and BrokerStewardDB or nil
+    if current and not current.pendingImport then return current end
     if importer then
-        if not api.IsAddOnLoaded(legacy) then
-            local ok, loaded, reason = pcall(api.LoadAddOn, legacy)
-            if not ok or not loaded then
-                -- Keep the destination unset. A disabled importer or failed
-                -- load must not turn an empty layout into the permanent one.
-                if reason ~= "DISABLED" then
-                    print("Broker Steward could not load the settings importer. Check that it is enabled and reload to retry.")
-                end
-                return
-            end
+        local ok,loaded=pcall(readLegacy)
+        if not ok or not loaded then
+            BrokerStewardDB=current or {off=false,pendingImport=true}
+            return BrokerStewardDB
         end
-        if type(BrokerWardenDB) == "table" then
+        if current then
+            -- After a deferred import, keep the player's active layout intact.
+            if type(BrokerWardenDB) == "table" and type(BrokerWardenDB.bars) == "table" then
+                B.recoveredLayout = copy(BrokerWardenDB)
+            else
+                current.pendingImport = nil
+            end
+            return current
+        elseif type(BrokerWardenDB) == "table" then
             BrokerStewardDB = copy(BrokerWardenDB)
         end
     end
-    BrokerStewardDB = BrokerStewardDB or {off = not forge}
+    BrokerStewardDB = current or BrokerStewardDB or {off=false}
     return BrokerStewardDB
 end

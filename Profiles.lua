@@ -75,4 +75,26 @@ function W.OpenProfiles(db,onChange)
     for _,k in ipairs(keys) do db[k]=nil end
     bind(m:Current())
     W.profiles=m
+    if W.recoveredLayout then
+        local old=W.recoveredLayout
+        local recovered=defaults()
+        for _,key in ipairs(keys) do
+            if key~="bars" and old[key] then recovered[key]=old[key] end
+        end
+        for i,bar in ipairs(recovered.bars) do
+            bar=old.bars[i] or bar
+            bar.pins=bar.pins or {}
+            bar.defaultPosition,bar.align=bar.defaultPosition or bar.align,nil
+            recovered.bars[i]=bar
+        end
+        local base="Imported bars"
+        local name,n=base,1
+        while m:Exists(name) do
+            n=n+1
+            name=base.." ("..n..")"
+        end
+        store.profiles[name]=recovered
+        db.pendingImport,W.recoveredLayout=nil,nil
+        print("Broker Steward recovered your earlier bars in Profiles under "..name..".")
+    end
 end

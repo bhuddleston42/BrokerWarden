@@ -85,20 +85,49 @@ assert(waiting.mode.BagSteward=="Hidden")
 ldb.BagSteward=nil
 delayed.MigrateBroker(waiting,ldb,"Bag Steward")
 assert(waiting.mode["Bag Steward"]=="Hidden" and waiting.mode.BagSteward==nil)
-assert(loadImporter("absent").OpenSettings(false).off)
+assert(not loadImporter("absent").OpenSettings(false).off)
 assert(not loadImporter("absent").OpenSettings(true).off)
-assert(loadImporter("import").OpenSettings(false).off)
+assert(not loadImporter("import").OpenSettings(false).off)
 assert(loadImporter("old",old).conflict)
 for _,kind in ipairs({"disabled","error"}) do
-    assert(not loadImporter(kind,old).OpenSettings(true) and not BrokerStewardDB)
+    local fresh=loadImporter(kind,old).OpenSettings(false)
+    assert(fresh==BrokerStewardDB and not fresh.off and fresh.pendingImport)
+    local later=loadImporter("import",old,fresh)
+    assert(later.OpenSettings()==fresh and later.recoveredLayout.bars[1].x==.25)
+    local saved={off=true}
+    assert(loadImporter(kind,old,saved).OpenSettings()==saved and saved.off)
 end
+-- A preset disabled the data reader. Load only the marked manifest on this character.
+local B=loadImporter("disabled",old)
+local enabled=false
+function UnitGUID() return "fixture" end
+function C_AddOns.GetAddOnEnableState(_,id) assert(id=="fixture") return 0 end
+function C_AddOns.EnableAddOn(n,id) assert(n=="BrokerWarden" and id=="fixture") enabled=true end
+function C_AddOns.DisableAddOn(n,id) assert(n=="BrokerWarden" and id=="fixture") enabled=false end
+function C_AddOns.LoadAddOn()
+    if not enabled then return nil,"DISABLED" end
+    BrokerWardenDB=old
+    return true
+end
+equal(old,B.OpenSettings())
+assert(not enabled)
+BrokerStewardDB=nil
+function C_AddOns.LoadAddOn()
+    if not enabled then return nil,"DISABLED" end
+    error("reader failure")
+end
+assert(B.OpenSettings().pendingImport and not enabled)
 -- Optional real per-character fixtures are read in isolation, never written.
 for i=2,#arg do
     local chunk=assert(loadfile(arg[i]))
     local env={}
     setfenv(chunk,env)
     chunk()
-    checkCopy(assert(env.BrokerWardenDB))
-    checkPositions(env.BrokerWardenDB)
+    if env.BrokerWardenDB then
+        checkCopy(env.BrokerWardenDB)
+        checkPositions(env.BrokerWardenDB)
+    else
+        assert(loadImporter("import",nil).OpenSettings(false).off==false)
+    end
 end
 print("PASS settings migration, fresh installs, existing edits, disabled/failed importer and conflicting installation", #arg-1, "character fixtures")

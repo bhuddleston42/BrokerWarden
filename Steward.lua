@@ -1111,7 +1111,7 @@ for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_REGEN_ENABLED","DIS
 end
 events:SetScript("OnEvent",function(_,event,name)
     if event=="ADDON_LOADED" and name==addon then
-        db=W.OpenSettings(forge)
+        db=W.OpenSettings()
         if not db then return end
         db.bars,db.mode,db.format=db.bars or {{},{},{}},db.mode or {},db.format or {}
         db.full,db.limit=db.full or {},db.limit or {}
@@ -1120,7 +1120,7 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.3.0",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.3.1",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
                  desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
