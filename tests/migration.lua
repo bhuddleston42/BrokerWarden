@@ -88,7 +88,33 @@ assert(waiting.mode["Bag Steward"]=="Hidden" and waiting.mode.BagSteward==nil)
 assert(not loadImporter("absent").OpenSettings(false).off)
 assert(not loadImporter("absent").OpenSettings(true).off)
 assert(not loadImporter("import").OpenSettings(false).off)
-assert(loadImporter("old",old).conflict)
+-- The original addon can be absent, disabled, or already loaded through OptionalDeps.
+local disabled,loads=loadImporter("old",old)
+assert(not disabled.OpenSettings().off and loads()==0)
+local function running(previous,current)
+    local B,calls=loadImporter("old",previous,current)
+    C_AddOns.IsAddOnLoaded=function(name) return name=="BrokerWarden" end
+    BrokerWardenDB=previous
+    SLASH_BROKERWARDEN1="/brokerwarden"
+    SlashCmdList={BROKERWARDEN=function() end}
+    local result=B.OpenSettings()
+    assert(calls()==0 and B.previousDisplay and previous.off)
+    assert(B.OpenSettings()==result)
+    return result,B
+end
+local original={off=false,bars={{pins={Gold="Right"}}}}
+local adopted=running(original)
+assert(not adopted.off and not BrokerWardenDB.off and adopted.bars[1].pins.Gold=="Right")
+adopted.bars[1].pins.Gold="Left"
+assert(BrokerWardenDB.bars[1].pins.Gold=="Right")
+local live={off=false,bars={{x=.6}}}
+assert(running({off=true,bars={{x=.2}}},live)==live and live.bars[1].x==.6)
+local pending={off=false,pendingImport=true}
+local resumed,bridge=running({off=false,bars={{x=.4}}},pending)
+assert(resumed==pending and bridge.recoveredLayout.bars[1].x==.4)
+assert(not loadImporter("absent",nil,pending).OpenSettings().pendingImport)
+SlashCmdList=nil
+SLASH_BROKERWARDEN1=nil
 for _,kind in ipairs({"disabled","error"}) do
     local fresh=loadImporter(kind,old).OpenSettings(false)
     assert(fresh==BrokerStewardDB and not fresh.off and fresh.pendingImport)
@@ -130,7 +156,7 @@ for i=2,#arg do
         assert(loadImporter("import",nil).OpenSettings(false).off==false)
     end
 end
-print("PASS settings migration, fresh installs, existing edits, disabled/failed importer and conflicting installation", #arg-1, "character fixtures")
+print("PASS settings migration, fresh installs, existing edits, disabled/failed importer and optional predecessor", #arg-1, "character fixtures")
 
 assert(loadImporter("import",nil).NoLegacyLayout()==true)
 assert(loadImporter("import",old).NoLegacyLayout()==false)

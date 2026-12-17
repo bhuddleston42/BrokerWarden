@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),cp=require('child_process');
 const root=path.resolve(__dirname,'..');
 const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.name==='.git'||e.name==='.release'?[]:e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
 const files=walk(root),tocs=fs.readdirSync(root).filter(x=>x.endsWith('.toc'));
-if(tocs.length!==1)throw Error('Expected one public TOC');
+if(tocs.length!==1||files.filter(f=>/\.toc$/i.test(f)).length!==1)throw Error('Expected one public TOC');
 const toc=fs.readFileSync(path.join(root,tocs[0]),'utf8');
 const version=toc.match(/^## Version:\s*(.+)$/m)?.[1].trim();
 if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Use a stable release version');

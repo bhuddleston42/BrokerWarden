@@ -7,13 +7,12 @@ local function metadata(field)
     if ok then return value end
 end
 
--- Only the manifest shipped with this update may load the old save. Never
--- start a second broker display or steal a running copy's slash commands.
+-- OptionalDeps loads an enabled predecessor before us. Upgrades may also
+-- have the old load-on-demand data manifest left by a previous release.
+-- Never load a disabled copy of the executable addon.
 local importer = metadata("X-BrokerSteward-Import") == "1"
-if not importer and (metadata("Title") or api and api.IsAddOnLoaded and api.IsAddOnLoaded(legacy)) then
-    B.conflict = true
-    print("Broker Steward found an older Broker Warden installation. Replace both folders with the ones from the same update, then restart WoW.")
-    return
+local function priorLoaded()
+    return api and api.IsAddOnLoaded and api.IsAddOnLoaded(legacy)
 end
 
 local function copy(value)
@@ -84,7 +83,7 @@ end
 -- Check the old per-character save only for an unclaimed default layout.
 -- An unreadable save is unknown. Retry next login rather than overwriting it.
 function B.NoLegacyLayout()
-    if not importer then return true end
+    if not importer then return not priorLoaded() or BrokerWardenDB==nil end
     local ok,loaded=pcall(readLegacy)
     if ok and loaded then return BrokerWardenDB==nil end
 end
@@ -92,8 +91,19 @@ end
 function B.OpenSettings()
     -- Called only after our own per-character SavedVariables have loaded.
     local current = type(BrokerStewardDB) == "table" and BrokerStewardDB or nil
+    local loaded=priorLoaded()
+    if loaded and not importer and type(BrokerWardenDB)=="table" and not B.previousDisplay then
+        -- Warden captures its DB by reference at ADDON_LOADED. Keep its
+        -- original save independent and pause its in-memory bars before login.
+        if SlashCmdList and SlashCmdList.BROKERWARDEN and SLASH_BROKERWARDEN1=="/brokerwarden" then
+            local running=BrokerWardenDB
+            BrokerWardenDB=copy(running)
+            running.off=true
+            B.previousDisplay=true
+        end
+    end
     if current and not current.pendingImport then return current end
-    if importer then
+    if importer or loaded then
         local ok,loaded=pcall(readLegacy)
         if not ok or not loaded then
             BrokerStewardDB=current or {off=false,pendingImport=true}
@@ -110,6 +120,8 @@ function B.OpenSettings()
         elseif type(BrokerWardenDB) == "table" then
             BrokerStewardDB = copy(BrokerWardenDB)
         end
+    elseif current then
+        current.pendingImport=nil
     end
     BrokerStewardDB = current or BrokerStewardDB or {off=false}
     return BrokerStewardDB

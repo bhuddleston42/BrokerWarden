@@ -57,15 +57,13 @@ jobs:
           for zip in "${archives[@]}"; do
             dest=$(mktemp -d)
             unzip -q "$zip" -d "$dest"
+            test "$(find "$dest" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1
+            test "$(find "$dest" -iname '*.toc' | wc -l)" -eq 1
             test -s "$dest/BrokerSteward/BrokerSteward.toc"
-            test -s "$dest/BrokerWarden/BrokerWarden.toc"
+            grep -q '^## OptionalDeps: BrokerWarden,' "$dest/BrokerSteward/BrokerSteward.toc"
             test -s "$dest/BrokerSteward/Migrate.lua"
-            test "$(find "$dest/BrokerWarden" -type f | wc -l)" -eq 1
-            grep -q "^## Group: BrokerSteward" "$dest/BrokerWarden/BrokerWarden.toc"
-            grep -q "^## LoadOnDemand: 1" "$dest/BrokerWarden/BrokerWarden.toc"
             lua5.1 tests/migration.lua "$dest/BrokerSteward"
             lua5.1 tests/profiles.lua "$dest/BrokerSteward"
-            grep -q "^## X-BrokerSteward-Import: 1" "$dest/BrokerWarden/BrokerWarden.toc"
             find "$dest" -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
           done
           if [[ "$GITHUB_REF_TYPE" = tag ]]; then mv .release "$RUNNER_TEMP/checked-preview"; fi

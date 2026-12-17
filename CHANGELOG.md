@@ -1,3 +1,7 @@
+## 0.3.3
+
+- Broker Steward installs as one addon. It automatically copies an available Broker Warden layout on first use and keeps existing Broker Steward profiles intact.
+
 ## 0.3.2
 
 - Restore the first bar on characters left with an empty, automatically disabled default profile. An untouched default bar that was deliberately hidden may appear once. Future on/off choices are recorded separately.

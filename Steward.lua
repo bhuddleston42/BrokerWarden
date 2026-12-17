@@ -1,5 +1,4 @@
 local addon,W=...
-if W.conflict then return end
 local F,L=ForeverForge,LibStub("LibDataBroker-1.1")
 local M,widgets,theme
 local logo=[[Interface\AddOns\BrokerSteward\Icon.tga]]
@@ -1096,6 +1095,13 @@ SLASH_BROKERSTEWARD1="/brokersteward"
 SLASH_BROKERSTEWARD2="/brokerwarden"
 SlashCmdList.BROKERSTEWARD=command
 local function alias()
+    if W.previousDisplay then
+        SlashCmdList.BROKERWARDEN=command
+        if SLASH_BROKERWARDENSHORT1=="/bw" then
+            SlashCmdList.BROKERWARDENSHORT=command
+            return
+        end
+    end
     for _,key in ipairs({"hash_SlashCmdList","hash_EmoteTokenList","hash_ChatTypeInfoList"}) do
         if _G[key] and _G[key]["/BW"] then return end
     end
@@ -1121,7 +1127,7 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.3.2",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.3.3",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
                  desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",

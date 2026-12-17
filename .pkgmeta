@@ -10,6 +10,3 @@ ignore:
   - tests
   - tools
   - assets
-
-move-folders:
-  BrokerSteward/Import: BrokerWarden
