@@ -1,3 +1,7 @@
+## 0.4.0
+
+- In Daylight, choose Fade on each broker bar to follow the main action bar or a named fade group. The choice follows your profile and defaults to Off.
+
 ## 0.3.3
 
 - Broker Steward installs as one addon. It automatically copies an available Broker Warden layout on first use and keeps existing Broker Steward profiles intact.

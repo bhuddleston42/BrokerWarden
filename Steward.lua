@@ -177,6 +177,91 @@ local function leave(b)
     end
 end
 local drag,marker
+-- Daylight identifies a group member by its settings scope and path. Give
+-- each bar its own plugin key but read the same settings as a native area.
+-- Daylight then handles mouseover in both directions, combat and the delay.
+local fadeAPI,fadeView
+local function fadeChoices()
+    local keys,labels,areas={"off","main"},{off="Off",main="Follow main bar"},{}
+    local native={}
+    for _,area in ipairs(fadeAPI.FadeAreas()) do
+        if area.scope and area.path and not area.key:match("^plugin%.BrokerSteward%.") then
+            native[#native+1]=area
+            if area.key=="ActionBars.main" then areas.main=area end
+        end
+    end
+    -- Group numbers are local to a Daylight profile. A saved name must
+    -- never select an unrelated group with the same number in another UI.
+    for _,g in ipairs(fadeAPI.GetSetting("general","fadeGroups") or {}) do
+        if type(g.name)=="string" and g.name~="" and type(g.members)=="table" and type(g.fade)=="table" then
+            local key="group:"..g.name
+            for _,area in ipairs(native) do
+                if g.members[area.scope..":"..area.path] then
+                    if not areas[key] then
+                        keys[#keys+1]=key
+                        labels[key]=g.name
+                        areas[key]=area
+                    end
+                    if area==areas.main then labels.main="Follow main bar ("..g.name..")" end
+                end
+            end
+        end
+    end
+    return keys,labels,areas
+end
+local function bindFade(bar,area)
+    local id=area and (area.scope..":"..area.path)
+    if bar.fadeSource==id then return end
+    -- Re-register the same key with no frames to release a previous binding.
+    local frames=area and {bar} or {}
+    local ok=fadeView.RegisterFade({
+        key="bar"..bar.index,scope=area and area.scope,path=area and area.path,
+        frames=function() return frames end,
+        wake=function()
+            return area~=nil and bar:IsShown() and (bar.dragging or drag~=nil or
+                (panel:IsShown() and (which==bar.index or panel.configuring)))
+        end,
+    })
+    if ok then bar.fadeSource=id end
+    if not area or not ok then bar:SetAlpha(1) end
+end
+local function syncFades()
+    if not fadeView or not ready then return end
+    local _,labels,areas=fadeChoices()
+    for i,bar in ipairs(W.bars) do
+        local key=bar.config.daylightFade or "off"
+        bindFade(bar,areas[key])
+        local text=labels[key] or (key:sub(7).." (unavailable)")
+        if key=="main" and not areas.main then text="Main bar unavailable" end
+        if bar.fadeButton then bar.fadeButton.title:SetText(text.."  >") end
+        if i==which then
+            local short=key=="main" and (areas.main and "Main bar" or "Unavailable") or text
+            panel.fade.title:SetText("Fade: "..short.."  >")
+        end
+    end
+end
+local function pickFade(owner,i)
+    local keys,labels=fadeChoices()
+    local cfg=W.bars[i].config
+    fadeAPI.Menu(owner,keys,labels,cfg.daylightFade or "off",function(key)
+        if W.bars[i].config~=cfg or not labels[key] then return end
+        cfg.daylightFade=key~="off" and key or nil
+        syncFades()
+    end,240)
+end
+local function initFades()
+    local api=theme=="Daylight" and DaylightUI.API
+    if not (api and api.For and api.FadeAreas and api.Menu and api.GetSetting) then return end
+    local view=api.For(addon)
+    if not (view and view.RegisterFade) then return end
+    fadeAPI,fadeView=api,view
+    if view.On then
+        view.On("SettingChanged",function(scope,path)
+            if scope=="general" and path=="fadeGroups" then syncFades() end
+        end)
+        view.On("StyleChanged",syncFades)
+    end
+end
 local function barList(index)
     local list,positions={},{}
     for i,name in ipairs(db.bars[index].order or {}) do positions[name]=i end
@@ -444,6 +529,7 @@ local function showPage()
     panel.add:SetEnabled(free~=nil)
     panel.remove:SetShown(edit and tab~="Manage" and which>1 and W.bars[which].empty:IsShown())
     panel.rowsButton:SetShown(edit and tab~="Manage")
+    if panel.fade then panel.fade:SetShown(edit and tab~="Manage") end
     panel.reset:SetShown(edit and tab~="Manage")
     panel.order:SetShown(edit and tab~="Manage")
     panel.swap.title:SetText(tab=="Manage" and ("Bar "..which) or "Manage all")
@@ -500,6 +586,7 @@ local function open(i,mode,edit)
     edit=edit~=false
     if panel:IsShown() and which==i and tab==mode and panel.configuring==edit then W.close() return end
     which,tab,page=i,mode,1
+    syncFades()
     panel.configuring=edit
     panel.editing=nil
     panel.search.editBox:SetText("")
@@ -671,6 +758,12 @@ local function makePanel()
         choose(nil,true)
     end)
     panel.align:SetPoint("BOTTOMLEFT",170,9)
+    if fadeView then
+        panel.fade=button(panel,166,24,"",function(self) pickFade(self,which) end)
+        panel.fade:SetPoint("TOPLEFT",242,-67)
+        panel.fade.title:SetWidth(162)
+        panel.fade.title:SetWordWrap(false)
+    end
     panel.thisBar=button(panel,86,24,"This bar",function()
         tab,page,panel.editing="Bar",1,nil
         showPage()
@@ -1015,6 +1108,7 @@ local function applyProfile()
         bar.config=db.bars[i]
         bar.cx,bar.by,bar.span=nil,nil,nil
     end
+    syncFades()
     if W.updateOptions then W.updateOptions() end
     activate()
 end
@@ -1089,6 +1183,19 @@ local function registerOptions()
     line("GameFontHighlight",-184,"Click the shield to add bars, move brokers or change their text.")
     action("Profiles",18,"profiles",-222)
     line("GameFontHighlight",-254,"Copy a layout or share a profile across characters.")
+    if fadeView then
+        line("GameFontNormal",-292,"Daylight fade groups")
+        line("GameFontHighlight",-314,"Follow the main action bar or choose a group. Off keeps the bar visible.")
+        for i,bar in ipairs(W.bars) do
+            local y=-342-30*(i-1)
+            line("GameFontHighlight",y-6,"Bar "..i)
+            local pick=button(page,310,25,"",function(self) pickFade(self,i) end)
+            pick:SetPoint("TOPLEFT",page,"TOPLEFT",74,y)
+            pick.title:SetWidth(302)
+            pick.title:SetWordWrap(false)
+            bar.fadeButton=pick
+        end
+    end
     Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(page,"Broker Steward"))
 end
 SLASH_BROKERSTEWARD1="/brokersteward"
@@ -1127,7 +1234,7 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.3.3",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.4.0",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
                  desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
@@ -1147,6 +1254,7 @@ events:SetScript("OnEvent",function(_,event,name)
             W.leftStart=theme=="Daylight" or theme=="EUI"
             pal=M:Palette(look)
             W.pal=pal
+            initFades()
             makePanel()
             panel.measure=W.label(panel,"",13)
             panel.measure:Hide()
@@ -1154,6 +1262,7 @@ events:SetScript("OnEvent",function(_,event,name)
             ready=true
             if not W.profiles and W.OpenProfiles then C_Timer.After(2,ensureProfiles) end
             registerOptions()
+            syncFades()
             L.RegisterCallback(W,"LibDataBroker_DataObjectCreated",refresh)
             L.RegisterCallback(W,"LibDataBroker_AttributeChanged",function(_,n,key)
                 if db.off then return end

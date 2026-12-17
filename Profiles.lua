@@ -6,7 +6,7 @@ end
 
 -- Validate imported data only. Existing installs may still have older fields.
 local positions={Auto=true,Left=true,Right=true,Center=true,Spread=true}
-local fields={x=true,y=true,name=true,side=true,created=true,width=true,rows=true,
+local fields={x=true,y=true,name=true,side=true,created=true,width=true,rows=true,daylightFade=true,
     pins=true,defaultPosition=true,order=true}
 local function between(x,a,b) return type(x)=="number" and x>=a and x<=b end
 local function broker(s) return type(s)=="string" and #s>0 and #s<=256 and not s:find("%c") end
@@ -30,6 +30,8 @@ local function validate(t)
             or (b.width~=nil and not between(b.width,72,9999))
             or (b.rows~=nil and b.rows~=1 and b.rows~=2)
             or (b.created~=nil and type(b.created)~="boolean")
+            or (b.daylightFade~=nil and b.daylightFade~="main" and
+                not (broker(b.daylightFade) and b.daylightFade:match("^group:.+")))
             or (b.defaultPosition~=nil and not position(b.defaultPosition))
             or (b.name~=nil and (not broker(b.name) or not b.name:match("^[%w_]+$")))
             or ((b.name~=nil or b.side~=nil) and b.side~="above" and b.side~="below") then return false end

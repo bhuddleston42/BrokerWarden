@@ -4,6 +4,10 @@ Arrange LibDataBroker icons and live text on up to three movable bars in WoW For
 
 ![Broker Steward bar and broker controls](https://media.forgecdn.net/attachments/2352/726/broker-warden-png.png)
 
+## Daylight fading
+
+Open **Configure** and choose **Fade** for the selected bar. Choose **Follow main bar** or a named Daylight group. Moving the pointer over a linked bar wakes the group. Choose **Off** to keep the bar visible independently. Each profile remembers its choices.
+
 ## Profiles
 
 Open **Options → AddOns → Broker Steward → Profiles** or click the bar shield and choose **Configure → Profiles**. Each character gets a separate profile on first login. Log out of that character once to make the profile available to others on the account.
