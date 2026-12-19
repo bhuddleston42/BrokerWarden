@@ -1,3 +1,7 @@
+## 0.4.1
+
+- Fit paired readouts in narrow docks. Preserve coin icons, button sizes and drag targets while fitting long captions.
+
 ## 0.4.0
 
 - In Daylight, choose Fade on each broker bar to follow the main action bar or a named fade group. The choice follows your profile and defaults to Off.

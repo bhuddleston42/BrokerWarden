@@ -133,6 +133,7 @@ local function measure(e)
     panel.measure:SetText(caption)
     local need=math.ceil(panel.measure:GetStringWidth())
     local limit=fullText(name) and math.huge or db.limit[name] or defaultLimit(name)
+    e.naturalWidth=need
     -- Short readouts already have icon and button padding. Reclaim space
     -- immediately when a counter shrinks, even after a longer status label.
     if need<34 then return math.min(limit,math.max(8,need+3)) end
@@ -399,10 +400,13 @@ local function broker(parent)
     b.icon=b:CreateTexture(nil,"ARTWORK")
     b.icon:SetSize(18,18)
     b.icon:SetPoint("LEFT",4,0)
-    b.text=W.label(b,"",13)
+    -- Scale only the caption (including inline textures), never the icon,
+    -- mouse target or drag coordinates.
+    b.readout=CreateFrame("Frame",nil,b)
+    b.readout:SetAllPoints(b)
+    b.text=W.label(b.readout,"",13)
     b.text:SetJustifyH("LEFT")
     b.text:SetWordWrap(false)
-    b.text:SetPoint("RIGHT",-4,0)
     b:SetScript("OnEnter",function(self)
         if drag then return end
         local e=self.entry
@@ -435,14 +439,17 @@ local function paint(b,e,full)
         else b.icon:SetTexCoord(.05,.95,.05,.95) end
         b.icon:SetVertexColor(o.iconR or 1,o.iconG or 1,o.iconB or 1)
     end
+    local scale=not full and e.captionScale or 1
+    b.readout:SetScale(scale)
     b.text:ClearAllPoints()
-    b.text:SetPoint("LEFT",showIcon and (full or e.text) and 26 or 4,0)
-    b.text:SetPoint("RIGHT",-4,0)
+    b.text:SetPoint("LEFT",(showIcon and (full or e.text) and 26 or 4)/scale,0)
+    b.text:SetPoint("RIGHT",-4/scale,0)
     b.text:SetShown(full or e.text)
     local caption,value=captionFor(e)
     if full then
         caption=e.title..(e.text and value and value~=e.name and value~=e.title and ("  ·  "..tostring(value)) or "")
     end
+    if not full and e.splitSource==caption then caption=e.splitCaption end
     b.text:SetText(caption)
     b:EnableMouseWheel(type(o.OnMouseWheel)=="function")
     b:Show()
@@ -938,6 +945,51 @@ local function makeBar(i)
     bar.more:SetPoint("RIGHT",-4,0)
     W.bars[i]=bar
 end
+-- Work from the actual uncapped glyph and texture widths. Leave room for
+-- pixel rounding on both sides. Respect a manually chosen ellipsis limit.
+local function compactPair(a,b,span)
+    local function dimensions(item)
+        local e=item.entry
+        if not e.text then return item.w,0 end
+        e.tight=true
+        local need=e.naturalWidth
+        if not fullText(e.name) and (db.limit[e.name] or db.full[e.name]==false) then
+            need=math.min(need,db.limit[e.name] or defaultLimit(e.name))
+        end
+        return (e.icon and 30 or 8)+5,math.max(8,need)
+    end
+    local ap,aw=dimensions(a)
+    local bp,bw=dimensions(b)
+    local available=span-35-5-1-ap-bp
+    local scale=math.min(1,available/math.max(1,aw+bw))
+    local split,source,caption
+    if scale<.83 then
+        -- Stack paired amounts inside the existing bar when shrinking
+        -- further would hurt readability. Keep each texture tag intact.
+        local e=aw>bw and a.entry or b.entry
+        if e.text and (aw>bw and aw or bw)==e.naturalWidth then
+            source=captionFor(e)
+            local first,second=source:match("^(.-|t), (|T.+)$")
+            if first and not source:find("\n",1,true) then
+                panel.measure:SetText(first)
+                local w=panel.measure:GetStringWidth()
+                panel.measure:SetText(second)
+                w=math.ceil(math.max(w,panel.measure:GetStringWidth()))
+                if aw>bw then aw=w else bw=w end
+                split,caption=e,first.."\n"..second
+                scale=math.min(.90,available/math.max(1,aw+bw))
+            end
+        end
+    end
+    if scale<.75 then return end
+    if split then split.splitSource,split.splitCaption=source,caption end
+    a.entry.captionScale,b.entry.captionScale=scale,scale
+    a.row,a.x,a.w=1,35,ap+math.floor(aw*scale)
+    b.row,b.w=1,bp+math.floor(bw*scale)
+    b.x=span-5-b.w
+    return {a,b}
+end
+
 -- Anchor groups use the actual bar midpoint and the two usable edges.
 -- Flowing brokers can use either gap without pushing an anchor out of place.
 local function pack(bar,rows)
@@ -957,6 +1009,21 @@ local function pack(bar,rows)
         local w=e.text and math.max(e.icon and 38 or 16,math.min(cap,widths[e.name]+(e.icon and 30 or 8))) or 27
         group[#group+1]={entry=e,slot=slot,w=w,pin=pin}
         if pin~="Auto" and pin~="Left" then fit=false end
+    end
+    -- On a narrow dock a pair of edge readouts can use the redundant List
+    -- space. The shield still opens this bar. Never cover an overflow button.
+    if bar.config.name and rows==1 and #bar.entries==2 and #groups.Left==1 and #groups.Right==1 then
+        local a,b=groups.Left[1],groups.Right[1]
+        if a.w+1+b.w>span-104 then
+            local forced=false
+            for _,e in ipairs(all) do
+                if e.mode=="More" and (db.moreBar[e.name] or 1)==bar.index then forced=true break end
+            end
+            if not forced then
+                local pair=compactPair(a,b,span)
+                if pair then return pair,span,true end
+            end
+        end
     end
     local function place(item,row,x)
         item.row,item.x=row,x
@@ -1046,7 +1113,8 @@ function W.render()
         W.place(bar)
         bar.entries=barList(i)
         bar.members,bar.overflow={},{}
-        local layout,fit=pack(bar,rows)
+        local layout,fit,compact=pack(bar,rows)
+        bar.more:SetShown(not compact)
         local used=#layout
         for k,item in ipairs(layout) do
             local b=bar.pool[k] or broker(bar)
@@ -1234,7 +1302,7 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.4.0",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.4.1",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
                  desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
@@ -1269,7 +1337,7 @@ events:SetScript("OnEvent",function(_,event,name)
                 local b=visible[n]
                 local e=tracked[n]
                 if key=="label" then refresh() return end
-                if e and (key=="text" or key=="value") and measure(e)~=widths[n] then
+                if e and (key=="text" or key=="value") and (e.tight or measure(e)~=widths[n]) then
                     queueResize()
                 end
                 if key=="type" or (key=="icon" and b and not b.entry.icon) then refresh()
