@@ -33,6 +33,10 @@ The first bar appears automatically on new characters. Open **Options → AddOns
 
 The display uses brokers provided by your installed addons. Other displays keep their own settings. The optional shortcuts are /brokersteward and /bw when available.
 
+## UI support
+
+Broker Steward’s bars and menus automatically pick up the look of **Daylight**, **Ellesmere UI** or **ForeverForge UI**. You can also use the bars with the standard **Blizzard UI**. In Daylight, choose **Configure → Fade** to have a bar appear on mouseover with your action bars.
+
 ## Support
 
 Please include the addon version, UI and steps to reproduce when reporting an issue on GitHub.
