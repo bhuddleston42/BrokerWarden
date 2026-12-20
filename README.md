@@ -2,7 +2,7 @@
 
 Arrange LibDataBroker icons and live text on up to three movable bars in WoW Forever. In narrow docks, paired readouts can shrink their text to fit while icons and click targets stay full size.
 
-![Broker Steward bar and broker controls](https://media.forgecdn.net/attachments/2352/726/broker-warden-png.png)
+![Broker Steward bar and broker controls](assets/broker-steward.png)
 
 ## Daylight fading
 
