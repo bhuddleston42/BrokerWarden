@@ -2,7 +2,7 @@
 ## Title: Broker Steward
 ## Notes: Movable LibDataBroker displays for Blizzard, Daylight, EllesmereUI and ForeverForge. /brokersteward
 ## Author: Baraius
-## Version: 0.4.1
+## Version: 0.4.2
 ## X-Steward-Profiles: 1
 ## SavedVariables: BrokerStewardProfilesDB
 ## OptionalDeps: BrokerWarden, ForeverForge, ForeverForge_UI, ForeverForge_LDB, DaylightUI, EllesmereUI
@@ -13,6 +13,7 @@ Libs\LibStub.lua
 Libs\CallbackHandler-1.0.lua
 Libs\LibDataBroker-1.1.lua
 Libs\StewardProfiles.lua
+WhatsNew.lua
 Migrate.lua
 Profiles.lua
 Dock.lua

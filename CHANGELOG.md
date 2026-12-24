@@ -1,3 +1,9 @@
+## 0.4.2
+
+### New
+
+- Open **What's New** in settings to read recent changes in game.
+
 ## 0.4.1
 
 - Fit paired readouts in narrow docks. Preserve coin icons, button sizes and drag targets while fitting long captions.

@@ -1250,6 +1250,13 @@ local function registerOptions()
     line("GameFontHighlight",-160,"Drag the shield to dock a bar. Shift-drag to place it freely.")
     line("GameFontHighlight",-184,"Click the shield to add bars, move brokers or change their text.")
     action("Profiles",18,"profiles",-222)
+    if W.ShowWhatsNew then
+        local news=CreateFrame("Button",nil,page,"UIPanelButtonTemplate")
+        news:SetSize(144,26)
+        news:SetPoint("TOPLEFT",172,-222)
+        news:SetText("What's New")
+        news:SetScript("OnClick",W.ShowWhatsNew)
+    end
     line("GameFontHighlight",-254,"Copy a layout or share a profile across characters.")
     if fadeView then
         line("GameFontNormal",-292,"Daylight fade groups")
@@ -1302,7 +1309,7 @@ events:SetScript("OnEvent",function(_,event,name)
             c.pins=c.pins or {}
             c.defaultPosition,c.align=c.defaultPosition or c.align,nil
         end
-        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.4.1",order=51,addonName=addon,
+        if forge then F.Registry:Register("brokersteward",{name="Broker Steward",version="0.4.2",order=51,addonName=addon,
             schema={{name="Broker bars",key="bars",options={
                 {key="manage",type="action",name="Place and organize brokers",text="MANAGE",width=105,
                  desc="Click the Broker Steward shield to manage a bar. Drag it to dock above or below a frame. Shift-drag moves freely.",
